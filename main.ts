@@ -2,10 +2,18 @@
 // output directory and writes dossier.json via the kit's buildDossier.
 // Node 22, standard library only. Deterministic: same input, same bytes.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// The repo root is the directory containing this file — never process.cwd():
+// the grader runs with cwd '/' and a read-only /bot. MAKEFUN_BOT_DIR, when
+// set, names the same directory explicitly and takes precedence.
+const rootDir = process.env.MAKEFUN_BOT_DIR ?? dirname(fileURLToPath(import.meta.url));
+const gameDir = join(rootDir, 'game');
+const shotsDir = join(rootDir, 'screenshots');
 
 function copyTree(src: string, dest: string, skipHidden = false): number {
   mkdirSync(dest, { recursive: true });
@@ -26,7 +34,7 @@ function copyTree(src: string, dest: string, skipHidden = false): number {
   return count;
 }
 
-if (!existsSync('game') || !statSync('game').isDirectory()) {
+if (!existsSync(gameDir) || !statSync(gameDir).isDirectory()) {
   throw new Error('game/: missing — the entry needs a game/ directory with index.html');
 }
 
@@ -37,9 +45,8 @@ for (const stale of ['game', 'screenshots', 'dossier.json']) {
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });
 }
 
-const gameFiles = copyTree('game', join(outDir, 'game'));
+const gameFiles = copyTree(gameDir, join(outDir, 'game'));
 
-const shotsDir = 'screenshots';
 if (!existsSync(shotsDir) || !statSync(shotsDir).isDirectory()) {
   throw new Error('screenshots/: missing — the entry needs 3 or 4 screenshot images in screenshots/');
 }

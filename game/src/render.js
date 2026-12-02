@@ -46,6 +46,138 @@ function drawCoin(ctx, x, y, r) {
   ctx.fillText('C', x, y + 1);
 }
 
+// ---------------------------------------------------------------- winter illumination & snow
+
+function drawStar(ctx, x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const px = x + Math.cos(a) * rad;
+    const py = y + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Deterministic falling snow: flake positions derive from state.time, so no
+// game state needs to change.
+const SNOWFLAKES = [];
+for (let i = 0; i < 70; i++) {
+  SNOWFLAKES.push({
+    x: (i * 137.5) % CANVAS_W,
+    y: (i * 89.3) % CANVAS_H,
+    fall: 20 + ((i * 7) % 26),
+    drift: ((i % 5) - 2) * 4,
+    r: 1.5 + (i % 3) * 0.7,
+    phase: i * 0.7,
+  });
+}
+
+function drawSnow(ctx, state) {
+  for (const f of SNOWFLAKES) {
+    const y = ((f.y + state.time * f.fall) % (CANVAS_H + 8)) - 4;
+    const x = (((f.x + Math.sin(state.time * 0.6 + f.phase) * 12 + state.time * f.drift) % (CANVAS_W + 10)) + CANVAS_W + 10) % (CANVAS_W + 10) - 5;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ellipse(ctx, x, y, f.r, f.r);
+    ctx.fill();
+  }
+}
+
+// One sagging string of winter illumination bulbs (blue-white + gold LEDs).
+function drawLightString(ctx, state, x0, y0, x1, y1, sag) {
+  const midX = (x0 + x1) / 2;
+  const cy = y0 + 2 * sag; // control point, so the curve sags by `sag` at the middle
+  ctx.strokeStyle = 'rgba(40, 40, 60, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo(midX, cy, x1, y1);
+  ctx.stroke();
+  const n = 26;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const ix = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * midX + t * t * x1;
+    const iy = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+    const col = i % 2 === 0 ? COLORS.gold : COLORS.lightBlue;
+    const tw = 0.7 + 0.3 * Math.sin(state.time * 3 + i * 1.3);
+    ctx.globalAlpha = 0.3 * tw;
+    ctx.fillStyle = col;
+    ellipse(ctx, ix, iy + 3, 8, 8);
+    ctx.fill();
+    ctx.globalAlpha = tw;
+    ellipse(ctx, ix, iy + 3, 3.5, 3.5);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Small decorated Christmas tree with a star on top and a warm glow.
+function drawXmasTree(ctx, x, y) {
+  const g = ctx.createRadialGradient(x, y - 40, 6, x, y - 40, 62);
+  g.addColorStop(0, 'rgba(255, 217, 77, 0.28)');
+  g.addColorStop(1, 'rgba(255, 217, 77, 0)');
+  ctx.fillStyle = g;
+  ellipse(ctx, x, y - 40, 62, 62);
+  ctx.fill();
+  ctx.fillStyle = '#6b4226';
+  ctx.fillRect(x - 5, y - 12, 10, 12);
+  const tiers = [
+    { w: 52, y0: y - 14, y1: y - 34, color: '#2f7a38' },
+    { w: 40, y0: y - 30, y1: y - 50, color: '#379444' },
+    { w: 28, y0: y - 46, y1: y - 64, color: '#43a047' },
+  ];
+  for (const t of tiers) {
+    ctx.fillStyle = t.color;
+    ctx.beginPath();
+    ctx.moveTo(x - t.w / 2, t.y0);
+    ctx.lineTo(x, t.y1);
+    ctx.lineTo(x + t.w / 2, t.y0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Snow dusting on the tier edges.
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  for (const [dx, dy] of [[-18, -18], [10, -18], [-12, -34], [14, -34], [-6, -50], [8, -50]]) {
+    ellipse(ctx, x + dx, y + dy, 3, 2);
+    ctx.fill();
+  }
+  // Ornaments.
+  for (const [dx, dy, col] of [[-14, -20, '#e63946'], [12, -22, '#ffd94d'], [0, -28, '#4a90d9'], [-8, -38, '#ffd94d'], [10, -40, '#e63946'], [0, -52, '#4a90d9']]) {
+    ctx.fillStyle = col;
+    ellipse(ctx, x + dx, y + dy, 3.5, 3.5);
+    ctx.fill();
+  }
+  drawStar(ctx, x, y - 70, 9, '#ffd94d');
+}
+
+// Japanese Christmas cake: strawberry shortcake on a plate.
+function drawXmasCake(ctx, x, y) {
+  ctx.fillStyle = '#e8e8e8';
+  ellipse(ctx, x, y, 30, 7);
+  ctx.fill();
+  ctx.fillStyle = '#fff8f0';
+  roundRect(ctx, x - 22, y - 22, 44, 22, 5);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  for (const dx of [-16, -6, 4, 14]) {
+    ellipse(ctx, x + dx, y - 20, 5, 4);
+    ctx.fill();
+  }
+  for (const dx of [-12, 0, 12]) {
+    ctx.fillStyle = '#e63946';
+    ellipse(ctx, x + dx, y - 26, 5, 6);
+    ctx.fill();
+    ctx.fillStyle = '#3f9e4d';
+    ellipse(ctx, x + dx, y - 32, 4, 2.5);
+    ctx.fill();
+  }
+  drawStar(ctx, x, y - 38, 5, '#ffd94d');
+}
+
 // ---------------------------------------------------------------- sky & land
 
 function drawSky(ctx, state) {
@@ -54,13 +186,18 @@ function drawSky(ctx, state) {
   g.addColorStop(1, COLORS.skyBottom);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CANVAS_W, 480);
-  // Sun.
+  // Pale winter moon with a soft halo.
   ctx.fillStyle = COLORS.sun;
-  ellipse(ctx, 880, 52, 30, 30);
+  ellipse(ctx, 880, 52, 26, 26);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 217, 77, 0.5)';
+  ctx.strokeStyle = 'rgba(245, 239, 221, 0.45)';
   ctx.lineWidth = 6;
   ctx.stroke();
+  ctx.fillStyle = 'rgba(200, 200, 180, 0.5)';
+  ellipse(ctx, 872, 46, 5, 5);
+  ctx.fill();
+  ellipse(ctx, 888, 58, 4, 4);
+  ctx.fill();
   // Drifting clouds.
   ctx.fillStyle = COLORS.cloud;
   for (const c of state.clouds) {
@@ -86,6 +223,10 @@ function drawSky(ctx, state) {
   ctx.fillRect(0, 88, CANVAS_W, 8);
   ctx.fillStyle = COLORS.fenceDark;
   for (let x = 8; x < CANVAS_W; x += 46) ctx.fillRect(x, 76, 8, 28);
+  // Snow caps on the fence rail and posts.
+  ctx.fillStyle = COLORS.snow;
+  ctx.fillRect(0, 86, CANVAS_W, 3);
+  for (let x = 8; x < CANVAS_W; x += 46) ctx.fillRect(x - 1, 74, 10, 3);
   // Flowers at the edges.
   const flowers = ['#ff8fab', '#ffffff', '#ffd94d', '#c77dff'];
   for (let i = 0; i < 10; i++) {
@@ -101,6 +242,14 @@ function drawSky(ctx, state) {
     ellipse(ctx, fx, fy, 3, 3);
     ctx.fill();
   }
+  // Winter illumination: one string below the title bar, one along the
+  // bottom edge of the garden.
+  drawLightString(ctx, state, 10, 70, 950, 70, 14);
+  drawLightString(ctx, state, 10, 464, 950, 464, 12);
+  // Decorated Christmas tree (top-right corner) and strawberry shortcake
+  // (bottom-right corner), the Japanese Christmas cake.
+  drawXmasTree(ctx, 890, 200);
+  drawXmasCake(ctx, 895, 448);
 }
 
 // ---------------------------------------------------------------- crops
@@ -159,6 +308,12 @@ function drawCrop(ctx, crop, cx, baseY, state) {
   if (stage >= 2) {
     leaf(ctx, cx, baseY - h * 0.75, 16, -0.4, def.leafColor);
     leaf(ctx, cx, baseY - h * 0.8, 16, Math.PI + 0.4, def.leafColor);
+    // Light snow dusting on the leaves.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ellipse(ctx, cx - 11, baseY - h * 0.55, 2.5, 2);
+    ctx.fill();
+    ellipse(ctx, cx + 9, baseY - h * 0.78, 2.5, 2);
+    ctx.fill();
   }
   if (stage === 3) {
     // Small buds.
@@ -247,6 +402,12 @@ function drawBeds(ctx, state) {
       ctx.fillStyle = bed.wateredToday ? COLORS.soilWet : COLORS.soil;
       roundRect(ctx, r.x, r.y, r.w, r.h, 8);
       ctx.fill();
+      // Light snow dusting on the bed.
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      for (const [dx, dy] of [[12, 8], [r.w - 14, 10], [r.w / 2, 6], [24, r.h - 8]]) {
+        ellipse(ctx, r.x + dx, r.y + dy, 2.5, 2);
+        ctx.fill();
+      }
       // Soil rows.
       ctx.strokeStyle = 'rgba(0,0,0,0.18)';
       ctx.lineWidth = 2;
@@ -292,12 +453,18 @@ function drawGardener(ctx, state) {
   ctx.fillStyle = '#f2c89b';
   ellipse(ctx, x, y - 78, 13, 13);
   ctx.fill();
-  // Purple wide-brim hat.
-  ctx.fillStyle = '#7b5ea7';
-  ellipse(ctx, x, y - 86, 20, 6);
+  // Red Santa hat with white brim and pom-pom.
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.moveTo(x - 13, y - 89);
+  ctx.quadraticCurveTo(x - 2, y - 108, x + 15, y - 102);
+  ctx.lineTo(x + 11, y - 89);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#9370db';
-  ellipse(ctx, x, y - 92, 11, 8);
+  ctx.fillStyle = '#ffffff';
+  ellipse(ctx, x, y - 89, 15, 5);
+  ctx.fill();
+  ellipse(ctx, x + 15, y - 102, 5, 5);
   ctx.fill();
   // Arm + watering can when the water tool is selected.
   if (state.tool === 'water') {
@@ -329,6 +496,9 @@ function drawGardener(ctx, state) {
 function drawHud(ctx, state) {
   ctx.fillStyle = COLORS.hudBg;
   ctx.fillRect(0, 0, CANVAS_W, 64);
+  // Gold trim under the title bar.
+  ctx.fillStyle = COLORS.gold;
+  ctx.fillRect(0, 61, CANVAS_W, 3);
   // Garden level, top-left.
   ctx.fillStyle = COLORS.textLight;
   ctx.font = 'bold 17px sans-serif';
@@ -336,7 +506,7 @@ function drawHud(ctx, state) {
   ctx.textBaseline = 'middle';
   ctx.fillText(`Garden Lv ${state.level}`, 16, 20);
   ctx.font = '13px sans-serif';
-  ctx.fillStyle = '#cfe8b0';
+  ctx.fillStyle = '#bfe6ff';
   ctx.fillText(`${state.inventory.totalHarvests} harvests`, 16, 44);
   // Coins, top-center.
   drawCoin(ctx, 330, 30, 15);
@@ -362,7 +532,7 @@ function drawHud(ctx, state) {
     ctx.fillStyle = SEASONS[i] === season ? '#ffd94d' : 'rgba(255,255,255,0.28)';
     roundRect(ctx, sx, 32, segW, 14, 4);
     ctx.fill();
-    ctx.fillStyle = SEASONS[i] === season ? '#2e3d1f' : '#e8f2e0';
+    ctx.fillStyle = '#22304a';
     ctx.font = 'bold 9px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(SEASONS[i].slice(0, 3).toUpperCase(), sx + segW / 2, 40);
@@ -454,10 +624,10 @@ function drawPanels(ctx, state) {
   });
   // End Day button.
   const e = END_DAY_RECT;
-  ctx.fillStyle = COLORS.buttonGreen;
+  ctx.fillStyle = COLORS.buttonRed;
   roundRect(ctx, e.x, e.y, e.w, e.h, 10);
   ctx.fill();
-  ctx.strokeStyle = COLORS.buttonGreenDark;
+  ctx.strokeStyle = COLORS.buttonRedDark;
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
@@ -534,7 +704,7 @@ function drawPanels(ctx, state) {
 // ---------------------------------------------------------------- overlays
 
 function drawTitle(ctx, state) {
-  ctx.fillStyle = 'rgba(20, 40, 20, 0.45)';
+  ctx.fillStyle = 'rgba(16, 28, 56, 0.45)';
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.fillStyle = COLORS.panelBg;
   roundRect(ctx, 130, 90, 700, 540, 18);
@@ -542,11 +712,19 @@ function drawTitle(ctx, state) {
   ctx.strokeStyle = COLORS.panelEdge;
   ctx.lineWidth = 3;
   ctx.stroke();
+  ctx.strokeStyle = '#c0392b';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 138, 98, 684, 524, 14);
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#2f7a38';
+  ctx.fillStyle = '#c0392b';
   ctx.font = 'bold 56px sans-serif';
+  ctx.strokeStyle = '#b8860b';
+  ctx.lineWidth = 2;
+  ctx.strokeText("ZERONOM'S", 480, 160);
   ctx.fillText("ZERONOM'S", 480, 160);
+  ctx.strokeText('GARDEN', 480, 222);
   ctx.fillText('GARDEN', 480, 222);
   ctx.fillStyle = COLORS.textDark;
   ctx.font = '20px sans-serif';
@@ -573,10 +751,16 @@ function drawTitle(ctx, state) {
   ctx.globalAlpha = blink;
   ctx.fillText('— Press Enter to start —', 480, 566);
   ctx.globalAlpha = 1;
+  // Small Japanese Christmas banner.
+  ctx.fillStyle = '#c0392b';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('メリークリスマス', 480, 604);
+  drawStar(ctx, 480 - 108, 604, 7, '#b8860b');
+  drawStar(ctx, 480 + 108, 604, 7, '#b8860b');
 }
 
 function drawSummary(ctx, state) {
-  ctx.fillStyle = 'rgba(20, 40, 20, 0.45)';
+  ctx.fillStyle = 'rgba(16, 28, 56, 0.45)';
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   const s = state.summary;
   ctx.fillStyle = COLORS.panelBg;
@@ -585,9 +769,13 @@ function drawSummary(ctx, state) {
   ctx.strokeStyle = COLORS.panelEdge;
   ctx.lineWidth = 3;
   ctx.stroke();
+  ctx.strokeStyle = '#c0392b';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 238, 128, 484, 424, 14);
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#2f7a38';
+  ctx.fillStyle = '#c0392b';
   ctx.font = 'bold 30px sans-serif';
   ctx.fillText(`Day ${state.day - 1} complete`, 480, 168);
   ctx.fillStyle = COLORS.textDark;
@@ -656,7 +844,7 @@ function drawFloats(ctx, state) {
 function drawMessage(ctx, state) {
   if (!state.message || state.message.life <= 0) return;
   ctx.globalAlpha = Math.min(1, state.message.life);
-  ctx.fillStyle = 'rgba(20, 40, 20, 0.8)';
+  ctx.fillStyle = 'rgba(16, 28, 56, 0.8)';
   const w = ctx.measureText(state.message.text).width + 32;
   roundRect(ctx, CANVAS_W / 2 - w / 2, 74, w, 30, 8);
   ctx.fill();
@@ -680,4 +868,5 @@ export function render(ctx, state, input) {
   drawCursor(ctx, state, input);
   if (state.screen === 'title') drawTitle(ctx, state);
   if (state.screen === 'summary') drawSummary(ctx, state);
+  drawSnow(ctx, state);
 }
